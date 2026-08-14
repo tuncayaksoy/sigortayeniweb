@@ -1,0 +1,760 @@
+<script setup>
+import { computed, reactive, ref, watch } from 'vue'
+import BaseIcon from './BaseIcon.vue'
+import { products, partners } from '@/data/products'
+import { site } from '@/data/site'
+
+const props = defineProps({
+  initialProduct: { type: String, default: 'kasko' }
+})
+
+const steps = ['Bilgilerinizi Girin', 'Teklifleri Karşılaştırın', 'Poliçenizi Alın']
+const step = ref(0)
+const loading = ref(false)
+const selectedOffer = ref(null)
+const submitted = ref(false)
+
+const form = reactive({
+  product: props.initialProduct,
+  tckn: '',
+  birthYear: '',
+  plate: '',
+  city: 'İstanbul',
+  phone: '',
+  email: '',
+  consent: false
+})
+
+watch(
+  () => props.initialProduct,
+  (val) => {
+    if (val) form.product = val
+  }
+)
+
+const activeProduct = computed(
+  () => products.find((p) => p.slug === form.product) || products[0]
+)
+
+// Araç ürünlerinde plaka, diğerlerinde şehir soruluyor
+const needsPlate = computed(() => ['kasko', 'trafik'].includes(form.product))
+
+const cities = [
+  'İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Adana', 'Konya',
+  'Gaziantep', 'Kayseri', 'Eskişehir', 'Samsun', 'Trabzon', 'Diğer'
+]
+
+const errors = reactive({})
+
+function validateStep1() {
+  Object.keys(errors).forEach((k) => delete errors[k])
+
+  if (!/^\d{11}$/.test(form.tckn)) errors.tckn = 'T.C. kimlik numarası 11 haneli olmalıdır.'
+  if (!/^(19|20)\d{2}$/.test(form.birthYear)) errors.birthYear = 'Geçerli bir doğum yılı girin.'
+  if (needsPlate.value && form.plate.replace(/\s/g, '').length < 5)
+    errors.plate = 'Geçerli bir plaka girin (örn. 34 ABC 123).'
+  if (!/^0?5\d{9}$/.test(form.phone.replace(/[\s()-]/g, '')))
+    errors.phone = 'Cep telefonu 05XX XXX XX XX biçiminde olmalıdır.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Geçerli bir e-posta girin.'
+  if (!form.consent) errors.consent = 'Devam etmek için onay vermelisiniz.'
+
+  return Object.keys(errors).length === 0
+}
+
+/** Girilen bilgilerden deterministik "teklif" listesi üretir (demo amaçlı). */
+const offers = ref([])
+
+function buildOffers() {
+  const base = Number(activeProduct.value.startingPrice.replace('.', ''))
+  const seed = Number(form.tckn.slice(-2) || 42)
+
+  offers.value = partners
+    .slice(0, 8)
+    .map((company, i) => {
+      const factor = 1 + ((seed + i * 17) % 55) / 100
+      const price = Math.round((base * factor) / 10) * 10
+      return {
+        id: `${company}-${i}`,
+        company,
+        price,
+        rating: (4 + ((seed + i * 7) % 10) / 10).toFixed(1),
+        installment: 12,
+        perks: [
+          i % 2 === 0 ? 'Yol yardım dahil' : 'Anlaşmalı servis',
+          i % 3 === 0 ? 'İkame araç' : 'Mini onarım',
+          '12 taksit imkânı'
+        ]
+      }
+    })
+    .sort((a, b) => a.price - b.price)
+}
+
+const cheapest = computed(() => (offers.value.length ? offers.value[0].id : null))
+
+function next() {
+  if (step.value === 0) {
+    if (!validateStep1()) return
+    loading.value = true
+    // Gerçek entegrasyonda burada teklif servisi çağrılır
+    setTimeout(() => {
+      buildOffers()
+      loading.value = false
+      step.value = 1
+    }, 900)
+    return
+  }
+
+  if (step.value === 1) {
+    if (!selectedOffer.value) return
+    step.value = 2
+  }
+}
+
+function back() {
+  if (step.value > 0) step.value -= 1
+}
+
+function selectOffer(offer) {
+  selectedOffer.value = offer.id
+}
+
+const chosen = computed(() => offers.value.find((o) => o.id === selectedOffer.value))
+
+function completePurchase() {
+  submitted.value = true
+}
+
+function restart() {
+  step.value = 0
+  submitted.value = false
+  selectedOffer.value = null
+  offers.value = []
+}
+
+const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
+</script>
+
+<template>
+  <div class="wizard">
+    <ol class="stepper">
+      <li
+        v-for="(label, i) in steps"
+        :key="label"
+        class="stepper__item"
+        :class="{ 'is-active': step === i, 'is-done': step > i }"
+      >
+        <span class="stepper__dot">
+          <BaseIcon v-if="step > i" name="check" :size="15" />
+          <template v-else>{{ i + 1 }}</template>
+        </span>
+        <span class="stepper__label">{{ label }}</span>
+      </li>
+    </ol>
+
+    <!-- 1. Adım: Bilgi girişi -->
+    <div v-if="step === 0" class="panel">
+      <div class="product-tabs">
+        <button
+          v-for="p in products.slice(0, 5)"
+          :key="p.slug"
+          class="product-tab"
+          :class="{ 'is-active': form.product === p.slug }"
+          type="button"
+          @click="form.product = p.slug"
+        >
+          <BaseIcon :name="p.icon" :size="22" />
+          {{ p.short }}
+        </button>
+      </div>
+
+      <form class="form-grid" novalidate @submit.prevent="next">
+        <div class="field">
+          <label for="tckn">T.C. Kimlik No</label>
+          <input
+            id="tckn"
+            v-model="form.tckn"
+            inputmode="numeric"
+            maxlength="11"
+            placeholder="11 haneli kimlik numaranız"
+          />
+          <span v-if="errors.tckn" class="field__error">{{ errors.tckn }}</span>
+        </div>
+
+        <div class="field">
+          <label for="birthYear">Doğum Yılı</label>
+          <input
+            id="birthYear"
+            v-model="form.birthYear"
+            inputmode="numeric"
+            maxlength="4"
+            placeholder="1990"
+          />
+          <span v-if="errors.birthYear" class="field__error">{{ errors.birthYear }}</span>
+        </div>
+
+        <div v-if="needsPlate" class="field">
+          <label for="plate">Plaka</label>
+          <input id="plate" v-model="form.plate" placeholder="34 ABC 123" />
+          <span v-if="errors.plate" class="field__error">{{ errors.plate }}</span>
+        </div>
+
+        <div v-else class="field">
+          <label for="city">İl</label>
+          <select id="city" v-model="form.city">
+            <option v-for="c in cities" :key="c">{{ c }}</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="phone">Cep Telefonu</label>
+          <input id="phone" v-model="form.phone" :placeholder="site.placeholders.phone" />
+          <span v-if="errors.phone" class="field__error">{{ errors.phone }}</span>
+        </div>
+
+        <div class="field">
+          <label for="email">E-posta</label>
+          <input
+            id="email"
+            v-model="form.email"
+            type="email"
+            :placeholder="site.placeholders.email"
+          />
+          <span v-if="errors.email" class="field__error">{{ errors.email }}</span>
+        </div>
+
+        <label class="consent">
+          <input v-model="form.consent" type="checkbox" />
+          <span>
+            Kişisel verilerimin teklif oluşturulması amacıyla işlenmesini ve tarafıma
+            ticari elektronik ileti gönderilmesini kabul ediyorum.
+          </span>
+        </label>
+        <span v-if="errors.consent" class="field__error consent__error">{{ errors.consent }}</span>
+
+        <button class="btn btn--primary btn--block submit" type="submit" :disabled="loading">
+          <template v-if="loading">Teklifler hazırlanıyor…</template>
+          <template v-else>
+            {{ activeProduct.short }} Teklifi Al
+            <BaseIcon name="arrow" :size="18" />
+          </template>
+        </button>
+      </form>
+
+      <p class="note">
+        <BaseIcon name="lock" :size="14" /> Bilgileriniz 256-bit SSL ile şifrelenir,
+        üçüncü kişilerle paylaşılmaz.
+      </p>
+    </div>
+
+    <!-- 2. Adım: Teklif karşılaştırma -->
+    <div v-else-if="step === 1" class="panel">
+      <div class="panel__head">
+        <div>
+          <h3>{{ activeProduct.name }} için {{ offers.length }} teklif bulundu</h3>
+          <p>En uygun fiyattan pahalıya doğru sıralandı. Devam etmek için bir teklif seçin.</p>
+        </div>
+        <button class="btn btn--outline" type="button" @click="back">Bilgileri Düzenle</button>
+      </div>
+
+      <ul class="offers">
+        <li
+          v-for="offer in offers"
+          :key="offer.id"
+          class="offer"
+          :class="{ 'is-selected': selectedOffer === offer.id }"
+          @click="selectOffer(offer)"
+        >
+          <div class="offer__company">
+            <span class="offer__avatar">{{ offer.company.charAt(0) }}</span>
+            <div>
+              <strong>{{ offer.company }}</strong>
+              <span class="offer__rating">
+                <BaseIcon name="star" :size="14" /> {{ offer.rating }}
+              </span>
+              <span v-if="offer.id === cheapest" class="offer__badge">En uygun</span>
+            </div>
+          </div>
+
+          <ul class="offer__perks">
+            <li v-for="perk in offer.perks" :key="perk">
+              <BaseIcon name="check" :size="14" /> {{ perk }}
+            </li>
+          </ul>
+
+          <div class="offer__price">
+            <strong>{{ formatPrice(offer.price) }} ₺</strong>
+            <small>{{ offer.installment }} taksit: {{ formatPrice(Math.round(offer.price / offer.installment)) }} ₺</small>
+          </div>
+
+          <span class="offer__radio" aria-hidden="true">
+            <BaseIcon v-if="selectedOffer === offer.id" name="check" :size="15" />
+          </span>
+        </li>
+      </ul>
+
+      <button class="btn btn--primary btn--block" type="button" :disabled="!selectedOffer" @click="next">
+        Seçilen Teklifle Devam Et
+        <BaseIcon name="arrow" :size="18" />
+      </button>
+    </div>
+
+    <!-- 3. Adım: Satın alma -->
+    <div v-else class="panel">
+      <template v-if="!submitted">
+        <div class="summary">
+          <h3>Poliçe Özeti</h3>
+          <dl>
+            <div><dt>Ürün</dt><dd>{{ activeProduct.name }}</dd></div>
+            <div><dt>Sigorta Şirketi</dt><dd>{{ chosen?.company }}</dd></div>
+            <div v-if="needsPlate"><dt>Plaka</dt><dd>{{ form.plate.toUpperCase() }}</dd></div>
+            <div v-else><dt>İl</dt><dd>{{ form.city }}</dd></div>
+            <div><dt>E-posta</dt><dd>{{ form.email }}</dd></div>
+            <div class="summary__total">
+              <dt>Toplam Prim</dt>
+              <dd>{{ formatPrice(chosen?.price || 0) }} ₺</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="pay">
+          <h3>Ödeme Bilgileri</h3>
+          <div class="form-grid">
+            <div class="field field--full">
+              <label for="cardName">Kart Üzerindeki İsim</label>
+              <input id="cardName" placeholder="Ad Soyad" autocomplete="cc-name" />
+            </div>
+            <div class="field field--full">
+              <label for="cardNo">Kart Numarası</label>
+              <input id="cardNo" placeholder="0000 0000 0000 0000" inputmode="numeric" autocomplete="cc-number" />
+            </div>
+            <div class="field">
+              <label for="exp">Son Kullanma</label>
+              <input id="exp" placeholder="AA/YY" autocomplete="cc-exp" />
+            </div>
+            <div class="field">
+              <label for="cvv">CVV</label>
+              <input id="cvv" placeholder="000" inputmode="numeric" autocomplete="cc-csc" />
+            </div>
+          </div>
+
+          <div class="pay__actions">
+            <button class="btn btn--outline" type="button" @click="back">Geri Dön</button>
+            <button class="btn btn--primary" type="button" @click="completePurchase">
+              <BaseIcon name="lock" :size="17" /> 3D Secure ile Öde
+            </button>
+          </div>
+          <p class="note">Bu bir demo ekranıdır; gerçek bir tahsilat yapılmaz.</p>
+        </div>
+      </template>
+
+      <div v-else class="success">
+        <span class="success__icon"><BaseIcon name="check" :size="34" /></span>
+        <h3>Poliçeniz hazır!</h3>
+        <p>
+          {{ chosen?.company }} tarafından düzenlenen {{ activeProduct.name.toLowerCase() }}
+          poliçeniz <strong>{{ form.email }}</strong> adresine gönderildi.
+        </p>
+        <button class="btn btn--navy" type="button" @click="restart">Yeni Teklif Al</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.wizard {
+  background: #fff;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+/* Adım göstergesi */
+.stepper {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--navy-800);
+}
+
+.stepper__item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 12px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.88rem;
+  font-weight: 600;
+  position: relative;
+}
+
+.stepper__item.is-active {
+  color: #fff;
+  background: rgba(92, 225, 230, 0.12);
+}
+
+.stepper__item.is-done {
+  color: var(--cyan-400);
+}
+
+.stepper__dot {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-size: 0.8rem;
+}
+
+.stepper__item.is-done .stepper__dot {
+  background: var(--cyan-400);
+  border-color: var(--cyan-400);
+  color: var(--navy-800);
+}
+
+.panel {
+  padding: 28px;
+}
+
+.panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.panel__head h3 {
+  margin-bottom: 4px;
+}
+
+.panel__head p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+/* Ürün sekmeleri */
+.product-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 22px;
+}
+
+.product-tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 88px;
+  padding: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.product-tab:hover {
+  border-color: var(--cyan-500);
+  color: var(--ink);
+}
+
+.product-tab.is-active {
+  background: var(--navy-800);
+  border-color: var(--navy-800);
+  color: #fff;
+}
+
+.product-tab.is-active svg {
+  color: var(--cyan-400);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.field--full {
+  grid-column: 1 / -1;
+}
+
+.consent {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.consent input {
+  margin-top: 3px;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--cyan-600);
+}
+
+.consent__error {
+  grid-column: 1 / -1;
+  margin-top: -8px;
+}
+
+.submit {
+  grid-column: 1 / -1;
+  padding: 15px;
+  font-size: 1rem;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 16px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+/* Teklif listesi */
+.offers {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.offer {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr auto 28px;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.offer:hover {
+  border-color: var(--cyan-500);
+}
+
+.offer.is-selected {
+  border-color: var(--cyan-500);
+  background: rgba(92, 225, 230, 0.07);
+  box-shadow: 0 0 0 3px rgba(92, 225, 230, 0.18);
+}
+
+.offer__company {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.offer__avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--navy-800);
+  color: var(--cyan-400);
+  font-weight: 700;
+}
+
+.offer__company strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.offer__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.offer__badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cyan-400);
+  color: var(--navy-800);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.offer__perks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.offer__perks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.offer__perks svg {
+  color: var(--cyan-600);
+  flex: none;
+}
+
+.offer__price {
+  text-align: right;
+}
+
+.offer__price strong {
+  display: block;
+  font-size: 1.32rem;
+  color: var(--navy-800);
+}
+
+.offer__price small {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+}
+
+.offer__radio {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  color: #fff;
+}
+
+.offer.is-selected .offer__radio {
+  background: var(--cyan-500);
+  border-color: var(--cyan-500);
+}
+
+/* Özet & ödeme */
+.summary {
+  background: var(--surface-alt);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  margin-bottom: 24px;
+}
+
+.summary dl {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.summary dt {
+  color: var(--ink-muted);
+}
+
+.summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.summary__total {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 1.05rem !important;
+}
+
+.summary__total dd {
+  color: var(--cyan-600);
+  font-size: 1.25rem;
+}
+
+.pay__actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.pay__actions .btn {
+  flex: 1;
+}
+
+.success {
+  text-align: center;
+  padding: 30px 10px;
+}
+
+.success__icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: rgba(92, 225, 230, 0.18);
+  color: var(--cyan-600);
+}
+
+.success p {
+  color: var(--ink-muted);
+  max-width: 440px;
+  margin: 0 auto 22px;
+}
+
+@media (max-width: 720px) {
+  .panel {
+    padding: 20px 16px;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stepper__label {
+    display: none;
+  }
+
+  .offer {
+    grid-template-columns: 1fr auto;
+  }
+
+  .offer__perks {
+    grid-column: 1 / -1;
+  }
+
+  .offer__radio {
+    display: none;
+  }
+
+  .panel__head {
+    flex-direction: column;
+  }
+}
+</style>
