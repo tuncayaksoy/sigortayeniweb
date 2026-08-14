@@ -10,14 +10,14 @@ export const site = {
 
   phone: {
     /** Ekranda görünen biçim */
-    display: '000 00 00',
+    display: '0546 297 03 30',
     /** tel: bağlantısı için E.164 biçimi */
-    href: 'tel:+900000000'
+    href: 'tel:+905462970330'
   },
 
   whatsapp: {
-    display: '+90 000 00 00',
-    href: 'https://wa.me/900000000'
+    display: '+90 546 297 03 30',
+    href: 'https://wa.me/905462970330'
   },
 
   email: {
@@ -40,7 +40,7 @@ export const site = {
 
   /** Form alanlarında kullanıcıya gösterilen biçim örnekleri */
   placeholders: {
-    phone: '0532 000 00 00',
+    phone: '0546 297 03 30',
     email: 'ornek@eposta.com'
   },
 

@@ -2,32 +2,45 @@
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import BaseIcon from '@/components/BaseIcon.vue'
+import ComingSoonOverlay from '@/components/ComingSoonOverlay.vue'
 import { site } from '@/data/site'
+import { config } from '@/data/config'
+
+/** true iken site kapalı: perde açılır ve arka plan tamamen devre dışı kalır. */
+const comingSoon = config.comingSoon.enabled
 </script>
 
 <template>
-  <AppHeader />
+  <!--
+    Perde açıkken arka plan `inert` ile işaretlenir: fare tıklaması, klavye odağı ve
+    ekran okuyucu erişimi tarayıcı seviyesinde engellenir.
+  -->
+  <div :inert="comingSoon || null" :aria-hidden="comingSoon || null">
+    <AppHeader />
 
-  <main>
-    <RouterView v-slot="{ Component }">
-      <transition name="fade" mode="out-in">
-        <component :is="Component" />
-      </transition>
-    </RouterView>
-  </main>
+    <main>
+      <RouterView v-slot="{ Component }">
+        <transition name="fade" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </RouterView>
+    </main>
 
-  <AppFooter />
+    <AppFooter />
 
-  <a
-    class="whatsapp-fab"
-    :href="site.whatsapp.href"
-    target="_blank"
-    rel="noopener"
-    aria-label="WhatsApp destek hattı"
-  >
-    <BaseIcon name="chat" :size="24" />
-    <span>Destek</span>
-  </a>
+    <a
+      class="whatsapp-fab"
+      :href="site.whatsapp.href"
+      target="_blank"
+      rel="noopener"
+      aria-label="WhatsApp destek hattı"
+    >
+      <BaseIcon name="chat" :size="24" />
+      <span>Destek</span>
+    </a>
+  </div>
+
+  <ComingSoonOverlay v-if="comingSoon" />
 </template>
 
 <style scoped>
