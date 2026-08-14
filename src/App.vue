@@ -3,6 +3,7 @@ import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import BaseIcon from '@/components/BaseIcon.vue'
 import ComingSoonOverlay from '@/components/ComingSoonOverlay.vue'
+import WhatsappPopup from '@/components/WhatsappPopup.vue'
 import { site } from '@/data/site'
 import { config } from '@/data/config'
 
@@ -41,6 +42,9 @@ const comingSoon = config.comingSoon.enabled
   </div>
 
   <ComingSoonOverlay v-if="comingSoon" />
+
+  <!-- Perde açıkken duyuru penceresi gösterilmez. -->
+  <WhatsappPopup v-else />
 </template>
 
 <style scoped>

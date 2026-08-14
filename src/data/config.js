@@ -21,6 +21,27 @@ export const config = {
 
     /** Perde üzerinde iletişim bağlantıları gösterilsin mi? */
     showContact: true
+  },
+
+  /**
+   * Site girişinde açılan WhatsApp hattı duyurusu.
+   * Kullanıcı kapattığında aynı sekmede (oturumda) tekrar gösterilmez.
+   */
+  whatsappPopup: {
+    /** Popup açık mı? Kapatmak için false yapın. */
+    enabled: true,
+
+    /** Sayfa açıldıktan kaç ms sonra görünsün? */
+    delayMs: 1200,
+
+    /** WhatsApp hattından yapılabilecek işlemler */
+    items: [
+      'Sigorta Yenileme',
+      'Yeni Teklif / Satış',
+      'Hasar / Destek',
+      'Talep, Öneri & Şikayet',
+      'İptal & İade'
+    ]
   }
 }
 
