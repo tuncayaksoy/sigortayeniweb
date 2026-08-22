@@ -282,6 +282,15 @@ const testimonials = [
   align-items: start;
 }
 
+/*
+ * Grid hücrelerinin varsayılan min-width: auto değeri, içerideki formun
+ * min-content genişliğini hücreye dayatıp dar ekranlarda taşmaya yol açıyordu.
+ */
+.hero__copy,
+.hero__form {
+  min-width: 0;
+}
+
 .hero__slogan {
   margin: 18px 0 26px;
   font-size: clamp(1rem, 2vw, 1.28rem);
@@ -553,7 +562,7 @@ const testimonials = [
 
 @media (max-width: 1024px) {
   .hero__inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
 
@@ -564,7 +573,16 @@ const testimonials = [
 
 @media (max-width: 640px) {
   .hero {
-    padding: 40px 0 56px;
+    padding: 16px 0 40px;
+  }
+
+  /* Mobilde kullanici dogrudan formu gorsun: tanitim blogu tamamen gizlenir */
+  .hero__copy {
+    display: none;
+  }
+
+  .hero__inner {
+    gap: 0;
   }
 
   .stat strong {

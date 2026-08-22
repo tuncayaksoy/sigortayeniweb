@@ -33,6 +33,13 @@ const activeProduct = computed(
   () => products.find((p) => p.slug === form.product) || products[0]
 )
 
+/** Sihirbaz sekmelerinde gösterilen ürünler ve sıraları. */
+const TAB_ORDER = ['kasko', 'trafik', 'saglik', 'konut', 'dask']
+
+const tabProducts = computed(() =>
+  TAB_ORDER.map((slug) => products.find((p) => p.slug === slug)).filter(Boolean)
+)
+
 // Plaka yalnızca araç ürünlerinde (kasko / trafik) sorulur
 const needsPlate = computed(() => ['kasko', 'trafik'].includes(form.product))
 
@@ -119,6 +126,9 @@ function onPhoneInput(event) {
 }
 
 const errors = reactive({})
+
+/** "Beni Arayın" talebi gönderildi mi? */
+const callbackSent = ref(false)
 
 // Araç dışı bir ürüne geçilirse plaka verisi ve hatası taşınmasın
 watch(needsPlate, (val) => {
@@ -214,11 +224,38 @@ function completePurchase() {
   submitted.value = true
 }
 
+/**
+ * Sadece telefon ve onay doğrulanır; müşteri temsilcisi geri arama talebi oluşturur.
+ * Gerçek entegrasyonda burada CRM'e kayıt atılır.
+ */
+function requestCallback() {
+  Object.keys(errors).forEach((k) => delete errors[k])
+
+  const phone = normalizePhone(form.phone)
+  if (!phone) errors.phone = 'Sizi arayabilmemiz için cep telefonu numaranızı girin.'
+  else if (!isValidPhone(phone))
+    errors.phone = 'Geçerli bir cep telefonu girin (örn. 0546 297 03 30).'
+  if (!form.consent) errors.consent = 'Devam etmek için onay vermelisiniz.'
+
+  if (Object.keys(errors).length) return
+
+  callbackSent.value = true
+}
+
+// Numara ya da ürün değişirse talep onayı kalmasın
+watch(
+  () => [form.phone, form.product],
+  () => {
+    callbackSent.value = false
+  }
+)
+
 function restart() {
   step.value = 0
   submitted.value = false
   selectedOffer.value = null
   offers.value = []
+  callbackSent.value = false
 }
 
 const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
@@ -245,7 +282,7 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
     <div v-if="step === 0" class="panel">
       <div class="product-tabs">
         <button
-          v-for="p in products.slice(0, 5)"
+          v-for="p in tabProducts"
           :key="p.slug"
           class="product-tab"
           :class="{ 'is-active': form.product === p.slug }"
@@ -308,13 +345,24 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
         </label>
         <span v-if="errors.consent" class="field__error consent__error">{{ errors.consent }}</span>
 
-        <button class="btn btn--primary btn--block submit" type="submit" :disabled="loading">
-          <template v-if="loading">Teklifler hazırlanıyor…</template>
-          <template v-else>
-            {{ activeProduct.short }} Teklifi Al
-            <BaseIcon name="arrow" :size="18" />
-          </template>
-        </button>
+        <div class="actions">
+          <button class="btn btn--primary" type="submit" :disabled="loading">
+            <template v-if="loading">Teklifler hazırlanıyor…</template>
+            <template v-else>
+              {{ activeProduct.short }} Teklifi Al
+              <BaseIcon name="arrow" :size="18" />
+            </template>
+          </button>
+          <button class="btn btn--outline" type="button" @click="requestCallback">
+            <BaseIcon name="headset" :size="18" /> Beni Arayın
+          </button>
+        </div>
+
+        <p v-if="callbackSent" class="callback-ok">
+          <BaseIcon name="check" :size="15" />
+          Talebiniz alındı. Müşteri temsilcimiz en kısa sürede
+          <strong>{{ form.phone }}</strong> numarasından sizi arayacak.
+        </p>
       </form>
 
       <p class="note">
@@ -442,6 +490,9 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+  /* Dar ekranlarda içerik genişliği kartı taşırmasın */
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Adım göstergesi */
@@ -494,6 +545,7 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
 
 .panel {
   padding: 28px;
+  min-width: 0;
 }
 
 .panel__head {
@@ -558,7 +610,19 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  gap: 10px 16px;
+  min-width: 0;
+}
+
+/* input'ların varsayılan iç genişliği grid sütununu şişirmesin */
+.form-grid .field,
+.form-grid .field input {
+  min-width: 0;
+}
+
+/* Alanlar arası ve etiket–kutu arası boşluk sihirbazda daha sıkı */
+.form-grid .field {
+  gap: 4px;
 }
 
 .field--full {
@@ -576,6 +640,10 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
   cursor: pointer;
 }
 
+.consent span {
+  min-width: 0;
+}
+
 .consent input {
   margin-top: 3px;
   width: 17px;
@@ -589,10 +657,38 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
   margin-top: -8px;
 }
 
-.submit {
+.actions {
   grid-column: 1 / -1;
-  padding: 15px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.actions .btn {
+  padding: 15px 18px;
   font-size: 1rem;
+  min-width: 0;
+  white-space: normal;
+}
+
+.callback-ok {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(92, 225, 230, 0.12);
+  color: var(--ink);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.callback-ok svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cyan-600);
 }
 
 .note {
@@ -804,6 +900,13 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
   margin: 0 auto 22px;
 }
 
+/* Çok dar ekranlarda ikonlar metni ikinci satıra itmesin */
+@media (max-width: 430px) {
+  .actions .btn svg {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   .panel {
     padding: 20px 16px;
@@ -811,6 +914,20 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
 
   .form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .actions {
+    gap: 10px;
+  }
+
+  .actions .btn {
+    padding: 14px 12px;
+    font-size: 0.9rem;
+    gap: 6px;
+  }
+
+  .product-tab {
+    min-width: 80px;
   }
 
   .stepper__label {
