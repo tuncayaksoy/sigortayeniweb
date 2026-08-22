@@ -17,11 +17,8 @@ const submitted = ref(false)
 const form = reactive({
   product: props.initialProduct,
   tckn: '',
-  birthYear: '',
   plate: '',
-  city: 'İstanbul',
   phone: '',
-  email: '',
   consent: false
 })
 
@@ -36,26 +33,119 @@ const activeProduct = computed(
   () => products.find((p) => p.slug === form.product) || products[0]
 )
 
-// Araç ürünlerinde plaka, diğerlerinde şehir soruluyor
+// Plaka yalnızca araç ürünlerinde (kasko / trafik) sorulur
 const needsPlate = computed(() => ['kasko', 'trafik'].includes(form.product))
 
-const cities = [
-  'İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya', 'Adana', 'Konya',
-  'Gaziantep', 'Kayseri', 'Eskişehir', 'Samsun', 'Trabzon', 'Diğer'
-]
+/**
+ * Türk plaka standardı:
+ *   - İl kodu 01-81
+ *   - 1 harf + 4-5 rakam   (34 A 1234)
+ *   - 2 harf + 3-4 rakam   (34 AB 123)
+ *   - 3 harf + 2-3 rakam   (34 ABC 12)
+ */
+const PLATE_RE =
+  /^(0[1-9]|[1-7]\d|8[01])(?:[A-Z]\d{4,5}|[A-Z]{2}\d{3,4}|[A-Z]{3}\d{2,3})$/
+
+const TR_MAP = { İ: 'I', I: 'I', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O', Ç: 'C' }
+
+/** Girdiyi boşluksuz, büyük harfli ve Latin karakterli hâle getirir. */
+function normalizePlate(value) {
+  return (value || '')
+    .toUpperCase()
+    .replace(/[İIŞĞÜÖÇ]/g, (ch) => TR_MAP[ch])
+    .replace(/[^A-Z0-9]/g, '')
+}
+
+/** 34ABC123 -> 34 ABC 123 */
+function formatPlate(value) {
+  const raw = normalizePlate(value).slice(0, 8)
+  const m = raw.match(/^(\d{0,2})([A-Z]{0,3})(\d{0,5})$/)
+  if (!m) return raw
+  return [m[1], m[2], m[3]].filter(Boolean).join(' ')
+}
+
+function onPlateInput(event) {
+  form.plate = formatPlate(event.target.value)
+}
+
+/**
+ * T.C. kimlik numarası doğrulaması (NVİ algoritması):
+ *   - 11 hane, ilk hane 0 olamaz
+ *   - 10. hane: (tek sıradakilerin toplamı * 7 - çift sıradakilerin toplamı) % 10
+ *   - 11. hane: ilk 10 hanenin toplamı % 10
+ */
+function isValidTckn(value) {
+  const v = (value || '').replace(/\D/g, '')
+  if (!/^[1-9]\d{10}$/.test(v)) return false
+
+  const d = v.split('').map(Number)
+  const odd = d[0] + d[2] + d[4] + d[6] + d[8]
+  const even = d[1] + d[3] + d[5] + d[7]
+
+  if ((odd * 7 - even) % 10 !== d[9]) return false
+  if ((odd + even + d[9]) % 10 !== d[10]) return false
+
+  return true
+}
+
+function onTcknInput(event) {
+  form.tckn = event.target.value.replace(/\D/g, '').slice(0, 11)
+}
+
+/** Girdiyi 11 haneli 0XXXXXXXXXX biçimine indirger (+90 / 90 / 0 önekleri temizlenir). */
+function normalizePhone(value) {
+  let v = (value || '').replace(/\D/g, '')
+  if (v.startsWith('90')) v = v.slice(2)
+  else if (v.startsWith('0')) v = v.slice(1)
+  return v ? `0${v.slice(0, 10)}` : ''
+}
+
+/** 05462970330 -> 0546 297 03 30 */
+function formatPhone(value) {
+  const raw = normalizePhone(value)
+  if (!raw) return ''
+  const m = raw.match(/^(\d{0,4})(\d{0,3})(\d{0,2})(\d{0,2})$/)
+  if (!m) return raw
+  return [m[1], m[2], m[3], m[4]].filter(Boolean).join(' ')
+}
+
+/** Geçerli bir Türk GSM numarası mı? (05XX, operatör kodu 50-56 aralığı) */
+function isValidPhone(value) {
+  return /^05[0-6]\d{8}$/.test(normalizePhone(value))
+}
+
+function onPhoneInput(event) {
+  form.phone = formatPhone(event.target.value)
+}
 
 const errors = reactive({})
+
+// Araç dışı bir ürüne geçilirse plaka verisi ve hatası taşınmasın
+watch(needsPlate, (val) => {
+  if (!val) {
+    form.plate = ''
+    delete errors.plate
+  }
+})
 
 function validateStep1() {
   Object.keys(errors).forEach((k) => delete errors[k])
 
-  if (!/^\d{11}$/.test(form.tckn)) errors.tckn = 'T.C. kimlik numarası 11 haneli olmalıdır.'
-  if (!/^(19|20)\d{2}$/.test(form.birthYear)) errors.birthYear = 'Geçerli bir doğum yılı girin.'
-  if (needsPlate.value && form.plate.replace(/\s/g, '').length < 5)
+  const tckn = form.tckn.replace(/\D/g, '')
+  if (!tckn) errors.tckn = 'T.C. kimlik numaranızı girin.'
+  else if (tckn.length !== 11)
+    errors.tckn = 'T.C. kimlik numarası 11 haneli olmalıdır.'
+  else if (!isValidTckn(tckn))
+    errors.tckn = 'Geçerli bir T.C. kimlik numarası girin.'
+
+  const phone = normalizePhone(form.phone)
+  if (!phone) errors.phone = 'Cep telefonu numaranızı girin.'
+  else if (phone.length !== 11)
+    errors.phone = 'Cep telefonu 11 haneli olmalıdır (05XX XXX XX XX).'
+  else if (!isValidPhone(phone))
+    errors.phone = 'Geçerli bir cep telefonu girin (örn. 0546 297 03 30).'
+  if (needsPlate.value && !PLATE_RE.test(normalizePlate(form.plate)))
     errors.plate = 'Geçerli bir plaka girin (örn. 34 ABC 123).'
-  if (!/^0?5\d{9}$/.test(form.phone.replace(/[\s()-]/g, '')))
-    errors.phone = 'Cep telefonu 05XX XXX XX XX biçiminde olmalıdır.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Geçerli bir e-posta girin.'
   if (!form.consent) errors.consent = 'Devam etmek için onay vermelisiniz.'
 
   return Object.keys(errors).length === 0
@@ -172,54 +262,41 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
           <label for="tckn">T.C. Kimlik No</label>
           <input
             id="tckn"
-            v-model="form.tckn"
+            :value="form.tckn"
             inputmode="numeric"
+            autocomplete="off"
             maxlength="11"
             placeholder="11 haneli kimlik numaranız"
+            @input="onTcknInput"
           />
           <span v-if="errors.tckn" class="field__error">{{ errors.tckn }}</span>
         </div>
 
         <div class="field">
-          <label for="birthYear">Doğum Yılı</label>
-          <input
-            id="birthYear"
-            v-model="form.birthYear"
-            inputmode="numeric"
-            maxlength="4"
-            placeholder="1990"
-          />
-          <span v-if="errors.birthYear" class="field__error">{{ errors.birthYear }}</span>
-        </div>
-
-        <div v-if="needsPlate" class="field">
-          <label for="plate">Plaka</label>
-          <input id="plate" v-model="form.plate" placeholder="34 ABC 123" />
-          <span v-if="errors.plate" class="field__error">{{ errors.plate }}</span>
-        </div>
-
-        <div v-else class="field">
-          <label for="city">İl</label>
-          <select id="city" v-model="form.city">
-            <option v-for="c in cities" :key="c">{{ c }}</option>
-          </select>
-        </div>
-
-        <div class="field">
           <label for="phone">Cep Telefonu</label>
-          <input id="phone" v-model="form.phone" :placeholder="site.placeholders.phone" />
+          <input
+            id="phone"
+            :value="form.phone"
+            inputmode="tel"
+            autocomplete="tel"
+            maxlength="14"
+            :placeholder="site.placeholders.phone"
+            @input="onPhoneInput"
+          />
           <span v-if="errors.phone" class="field__error">{{ errors.phone }}</span>
         </div>
 
-        <div class="field">
-          <label for="email">E-posta</label>
+        <div v-if="needsPlate" class="field field--full">
+          <label for="plate">Plaka</label>
           <input
-            id="email"
-            v-model="form.email"
-            type="email"
-            :placeholder="site.placeholders.email"
+            id="plate"
+            :value="form.plate"
+            maxlength="10"
+            autocapitalize="characters"
+            placeholder="34 ABC 123"
+            @input="onPlateInput"
           />
-          <span v-if="errors.email" class="field__error">{{ errors.email }}</span>
+          <span v-if="errors.plate" class="field__error">{{ errors.plate }}</span>
         </div>
 
         <label class="consent">
@@ -306,9 +383,8 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
           <dl>
             <div><dt>Ürün</dt><dd>{{ activeProduct.name }}</dd></div>
             <div><dt>Sigorta Şirketi</dt><dd>{{ chosen?.company }}</dd></div>
-            <div v-if="needsPlate"><dt>Plaka</dt><dd>{{ form.plate.toUpperCase() }}</dd></div>
-            <div v-else><dt>İl</dt><dd>{{ form.city }}</dd></div>
-            <div><dt>E-posta</dt><dd>{{ form.email }}</dd></div>
+            <div v-if="needsPlate"><dt>Plaka</dt><dd>{{ form.plate }}</dd></div>
+            <div><dt>Cep Telefonu</dt><dd>{{ form.phone }}</dd></div>
             <div class="summary__total">
               <dt>Toplam Prim</dt>
               <dd>{{ formatPrice(chosen?.price || 0) }} ₺</dd>
@@ -352,7 +428,7 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
         <h3>Poliçeniz hazır!</h3>
         <p>
           {{ chosen?.company }} tarafından düzenlenen {{ activeProduct.name.toLowerCase() }}
-          poliçeniz <strong>{{ form.email }}</strong> adresine gönderildi.
+          poliçeniz <strong>{{ form.phone }}</strong> numarasına SMS ile gönderildi.
         </p>
         <button class="btn btn--navy" type="button" @click="restart">Yeni Teklif Al</button>
       </div>
