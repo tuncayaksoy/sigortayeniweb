@@ -1,8 +1,9 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import BaseIcon from './BaseIcon.vue'
 import { products, partners } from '@/data/products'
 import { site } from '@/data/site'
+import { createInsuranceClaim } from '@/services/insuranceApi'
 
 const props = defineProps({
   initialProduct: { type: String, default: 'kasko' }
@@ -13,6 +14,63 @@ const step = ref(0)
 const loading = ref(false)
 const selectedOffer = ref(null)
 const submitted = ref(false)
+
+/** OTP doğrulama ekranı durumu (create-insurance-claim 2. adımı). */
+const otpStage = ref(false)
+const claimId = ref(null)
+const otpCode = ref('')
+const otpError = ref('')
+const otpInfo = ref('')
+const otpVerifying = ref(false)
+const otpResending = ref(false)
+/** OTP doğrulandı, talep oluşturuldu. */
+const claimSent = ref(false)
+/** Akışı hangi buton başlattı: 'quote' (teklif) veya 'callback' (beni arayın). */
+const otpPurpose = ref('quote')
+const callbackLoading = ref(false)
+
+/** Yeniden gönderme kilidi: kod gönderildikten sonra 5 dakika beklenir. */
+const OTP_RESEND_SECONDS = 300
+const otpSeconds = ref(0)
+let otpTimer = null
+
+/** mm:ss biçiminde kalan süre. */
+const otpCountdown = computed(() => {
+  const m = Math.floor(otpSeconds.value / 60)
+  const sec = otpSeconds.value % 60
+  return `${m}:${String(sec).padStart(2, '0')}`
+})
+
+function stopOtpTimer() {
+  if (otpTimer) {
+    clearInterval(otpTimer)
+    otpTimer = null
+  }
+  otpSeconds.value = 0
+}
+
+/**
+ * Geri sayımı başlatır. Sekme arka plandayken tick'ler kısılabildiği için
+ * kalan süre sabit bir bitiş zamanından hesaplanır.
+ */
+function startOtpTimer() {
+  if (otpTimer) clearInterval(otpTimer)
+
+  const deadline = Date.now() + OTP_RESEND_SECONDS * 1000
+  otpSeconds.value = OTP_RESEND_SECONDS
+
+  otpTimer = setInterval(() => {
+    const left = Math.ceil((deadline - Date.now()) / 1000)
+    otpSeconds.value = left > 0 ? left : 0
+    if (left <= 0) {
+      clearInterval(otpTimer)
+      otpTimer = null
+    }
+  }, 1000)
+}
+
+onUnmounted(stopOtpTimer)
+const apiError = ref('')
 
 const form = reactive({
   product: props.initialProduct,
@@ -127,8 +185,41 @@ function onPhoneInput(event) {
 
 const errors = reactive({})
 
-/** "Beni Arayın" talebi gönderildi mi? */
-const callbackSent = ref(false)
+/**
+ * Basit bot koruması: iki basamaklı bir toplama sorusu.
+ * Sunucu tarafı doğrulama yoktur; asıl sınırlama API'deki RequestLimit'tir.
+ */
+const captcha = reactive({ a: 0, b: 0, answer: '' })
+
+function newCaptcha() {
+  captcha.a = Math.floor(Math.random() * 9) + 1
+  captcha.b = Math.floor(Math.random() * 9) + 1
+  captcha.answer = ''
+}
+
+newCaptcha()
+
+function onCaptchaInput(event) {
+  captcha.answer = event.target.value.replace(/\D/g, '').slice(0, 2)
+  event.target.value = captcha.answer
+  delete errors.captcha
+}
+
+/** Doğruysa true; yanlışsa hata yazıp yeni soru üretir. */
+function validateCaptcha() {
+  if (!captcha.answer) {
+    errors.captcha = 'Güvenlik sorusunu yanıtlayın.'
+    return false
+  }
+
+  if (Number(captcha.answer) !== captcha.a + captcha.b) {
+    errors.captcha = 'Güvenlik sorusunun yanıtı hatalı.'
+    newCaptcha()
+    return false
+  }
+
+  return true
+}
 
 // Araç dışı bir ürüne geçilirse plaka verisi ve hatası taşınmasın
 watch(needsPlate, (val) => {
@@ -157,6 +248,7 @@ function validateStep1() {
   if (needsPlate.value && !PLATE_RE.test(normalizePlate(form.plate)))
     errors.plate = 'Geçerli bir plaka girin (örn. 34 ABC 123).'
   if (!form.consent) errors.consent = 'Devam etmek için onay vermelisiniz.'
+  validateCaptcha()
 
   return Object.keys(errors).length === 0
 }
@@ -191,16 +283,53 @@ function buildOffers() {
 
 const cheapest = computed(() => (offers.value.length ? offers.value[0].id : null))
 
+/** API'ye gönderilecek ortak talep gövdesi. */
+function claimPayload() {
+  return {
+    identity: form.tckn.replace(/\D/g, ''),
+    phone: normalizePhone(form.phone),
+    licensePlateNumber: needsPlate.value ? normalizePlate(form.plate) : '',
+    isCallMeRequest: otpPurpose.value === 'callback'
+  }
+}
+
+/** 1. adım: id null gönderilir, telefona OTP gider. */
+async function requestOtp() {
+  const result = await createInsuranceClaim({ id: null, ...claimPayload() })
+
+  if (!result.success) {
+    apiError.value = result.message || 'Doğrulama kodu gönderilemedi. Lütfen tekrar deneyin.'
+    return false
+  }
+
+  claimId.value = result.data?.id || null
+  return true
+}
+
+/** OTP gönderir ve başarılıysa doğrulama ekranını açar. */
+async function startOtpFlow(purpose) {
+  apiError.value = ''
+  otpPurpose.value = purpose
+
+  const ok = await requestOtp()
+  if (!ok) return
+
+  otpCode.value = ''
+  otpError.value = ''
+  otpInfo.value = ''
+  otpStage.value = true
+  startOtpTimer()
+  newCaptcha()
+}
+
 function next() {
   if (step.value === 0) {
     if (!validateStep1()) return
+
     loading.value = true
-    // Gerçek entegrasyonda burada teklif servisi çağrılır
-    setTimeout(() => {
-      buildOffers()
+    startOtpFlow('quote').finally(() => {
       loading.value = false
-      step.value = 1
-    }, 900)
+    })
     return
   }
 
@@ -225,8 +354,8 @@ function completePurchase() {
 }
 
 /**
- * Sadece telefon ve onay doğrulanır; müşteri temsilcisi geri arama talebi oluşturur.
- * Gerçek entegrasyonda burada CRM'e kayıt atılır.
+ * Geri arama talebi: sadece telefon ve onay doğrulanır, ardından teklif akışıyla
+ * aynı OTP doğrulaması işletilir.
  */
 function requestCallback() {
   Object.keys(errors).forEach((k) => delete errors[k])
@@ -236,26 +365,102 @@ function requestCallback() {
   else if (!isValidPhone(phone))
     errors.phone = 'Geçerli bir cep telefonu girin (örn. 0546 297 03 30).'
   if (!form.consent) errors.consent = 'Devam etmek için onay vermelisiniz.'
+  validateCaptcha()
 
   if (Object.keys(errors).length) return
 
-  callbackSent.value = true
+  callbackLoading.value = true
+  startOtpFlow('callback').finally(() => {
+    callbackLoading.value = false
+  })
 }
 
-// Numara ya da ürün değişirse talep onayı kalmasın
-watch(
-  () => [form.phone, form.product],
-  () => {
-    callbackSent.value = false
+function onOtpInput(event) {
+  otpCode.value = event.target.value.replace(/\D/g, '').slice(0, 6)
+  // Rakam dışı karakterler girildiğinde model değişmediği için DOM'u elle eşitliyoruz
+  event.target.value = otpCode.value
+  otpError.value = ''
+}
+
+/** Rakam dışı tuşları en baştan engeller (mobil klavye + masaüstü). */
+function onOtpKeypress(event) {
+  if (!/\d/.test(event.key)) event.preventDefault()
+}
+
+/** 2. adım: 1. adımdan dönen id ile OTP doğrulanır. */
+async function verifyOtp() {
+  if (otpCode.value.length !== 6) {
+    otpError.value = 'Doğrulama kodu 6 haneli olmalıdır.'
+    return
   }
-)
+
+  otpError.value = ''
+  otpInfo.value = ''
+  otpVerifying.value = true
+
+  try {
+    const result = await createInsuranceClaim({
+      id: claimId.value,
+      ...claimPayload(),
+      otpCode: Number(otpCode.value)
+    })
+
+    if (!result.success) {
+      otpError.value = result.message || 'Doğrulama kodu doğrulanamadı.'
+      return
+    }
+
+    otpStage.value = false
+    claimSent.value = true
+    stopOtpTimer()
+  } finally {
+    otpVerifying.value = false
+  }
+}
+
+/** Yeni bir OTP ister; dönen id bir sonraki doğrulamada kullanılır. */
+async function resendOtp() {
+  if (otpSeconds.value > 0 || otpResending.value) return
+
+  otpError.value = ''
+  otpInfo.value = ''
+  otpResending.value = true
+
+  try {
+    apiError.value = ''
+    const ok = await requestOtp()
+    if (ok) {
+      otpCode.value = ''
+      otpInfo.value = 'Yeni doğrulama kodu gönderildi.'
+      startOtpTimer()
+    } else {
+      otpError.value = apiError.value
+      apiError.value = ''
+    }
+  } finally {
+    otpResending.value = false
+  }
+}
+
+/** OTP ekranından bilgi girişine döner. */
+function cancelOtp() {
+  stopOtpTimer()
+  otpStage.value = false
+  claimSent.value = false
+  claimId.value = null
+  otpCode.value = ''
+  otpError.value = ''
+  otpInfo.value = ''
+}
 
 function restart() {
   step.value = 0
   submitted.value = false
   selectedOffer.value = null
   offers.value = []
-  callbackSent.value = false
+  cancelOtp()
+  newCaptcha()
+  apiError.value = ''
 }
 
 const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
@@ -280,6 +485,7 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
 
     <!-- 1. Adım: Bilgi girişi -->
     <div v-if="step === 0" class="panel">
+      <template v-if="!otpStage && !claimSent">
       <div class="product-tabs">
         <button
           v-for="p in tabProducts"
@@ -336,6 +542,37 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
           <span v-if="errors.plate" class="field__error">{{ errors.plate }}</span>
         </div>
 
+        <div class="field field--full">
+          <label for="captcha">Güvenlik Sorusu</label>
+          <div class="captcha">
+            <span class="captcha__question" aria-hidden="true">
+              {{ captcha.a }} + {{ captcha.b }} = ?
+            </span>
+            <button
+              class="captcha__refresh"
+              type="button"
+              title="Yeni soru"
+              aria-label="Yeni güvenlik sorusu"
+              @click="newCaptcha"
+            >
+              ⟳
+            </button>
+            <input
+              id="captcha"
+              class="captcha__input"
+              :value="captcha.answer"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              autocomplete="off"
+              maxlength="2"
+              :aria-label="`${captcha.a} artı ${captcha.b} kaç eder?`"
+              placeholder="Sonuç"
+              @input="onCaptchaInput"
+            />
+          </div>
+          <span v-if="errors.captcha" class="field__error">{{ errors.captcha }}</span>
+        </div>
+
         <label class="consent">
           <input v-model="form.consent" type="checkbox" />
           <span>
@@ -346,29 +583,114 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
         <span v-if="errors.consent" class="field__error consent__error">{{ errors.consent }}</span>
 
         <div class="actions">
-          <button class="btn btn--primary" type="submit" :disabled="loading">
-            <template v-if="loading">Teklifler hazırlanıyor…</template>
+          <button class="btn btn--primary" type="submit" :disabled="loading || callbackLoading">
+            <template v-if="loading">Kod gönderiliyor…</template>
             <template v-else>
               {{ activeProduct.short }} Teklifi Al
               <BaseIcon name="arrow" :size="18" />
             </template>
           </button>
-          <button class="btn btn--outline" type="button" @click="requestCallback">
-            <BaseIcon name="headset" :size="18" /> Beni Arayın
+          <button
+            class="btn btn--outline"
+            type="button"
+            :disabled="loading || callbackLoading"
+            @click="requestCallback"
+          >
+            <template v-if="callbackLoading">Kod gönderiliyor…</template>
+            <template v-else>
+              <BaseIcon name="headset" :size="18" /> Beni Arayın
+            </template>
           </button>
         </div>
 
-        <p v-if="callbackSent" class="callback-ok">
-          <BaseIcon name="check" :size="15" />
-          Talebiniz alındı. Müşteri temsilcimiz en kısa sürede
-          <strong>{{ form.phone }}</strong> numarasından sizi arayacak.
-        </p>
+        <p v-if="apiError" class="field__error api-error">{{ apiError }}</p>
+
       </form>
 
       <p class="note">
         <BaseIcon name="lock" :size="14" /> Bilgileriniz 256-bit SSL ile şifrelenir,
         üçüncü kişilerle paylaşılmaz.
       </p>
+      </template>
+
+      <!-- OTP doğrulama -->
+      <template v-else-if="otpStage">
+        <div class="otp">
+          <span class="otp__icon"><BaseIcon name="lock" :size="26" /></span>
+          <h3>Telefonunuzu Doğrulayın</h3>
+          <p>
+            <strong>{{ form.phone }}</strong> numarasına gönderdiğimiz 6 haneli
+            doğrulama kodunu girin.
+          </p>
+
+          <form novalidate @submit.prevent="verifyOtp">
+            <input
+              class="otp__input"
+              :value="otpCode"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              autocomplete="one-time-code"
+              maxlength="6"
+              placeholder="______"
+              @keypress="onOtpKeypress"
+              @input="onOtpInput"
+            />
+            <span v-if="otpError" class="field__error">{{ otpError }}</span>
+            <span v-else-if="otpInfo" class="otp__info">{{ otpInfo }}</span>
+
+            <p class="otp__timer">
+              <template v-if="otpSeconds > 0">
+                Kodun geçerlilik süresi: <strong>{{ otpCountdown }}</strong>
+              </template>
+              <template v-else>
+                Süre doldu. Yeni bir doğrulama kodu isteyebilirsiniz.
+              </template>
+            </p>
+
+            <button
+              class="btn btn--primary btn--block"
+              type="submit"
+              :disabled="otpVerifying || otpCode.length !== 6"
+            >
+              <template v-if="otpVerifying">Doğrulanıyor…</template>
+              <template v-else>Doğrula ve Gönder</template>
+            </button>
+          </form>
+
+          <div class="otp__actions">
+            <button class="btn btn--outline" type="button" @click="cancelOtp">
+              Bilgileri Düzenle
+            </button>
+            <button
+              class="btn btn--outline"
+              type="button"
+              :disabled="otpResending || otpSeconds > 0"
+              @click="resendOtp"
+            >
+              <template v-if="otpResending">Gönderiliyor…</template>
+              <template v-else-if="otpSeconds > 0">Tekrar Gönder ({{ otpCountdown }})</template>
+              <template v-else>Kodu Tekrar Gönder</template>
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <!-- Talep oluşturuldu -->
+      <template v-else>
+        <div class="success">
+          <span class="success__icon"><BaseIcon name="check" :size="34" /></span>
+          <h3>Talebiniz Alındı</h3>
+          <p v-if="otpPurpose === 'callback'">
+            Geri arama talebiniz oluşturuldu. Müşteri temsilcimiz en kısa sürede
+            <strong>{{ form.phone }}</strong> numarasından sizinle irtibata geçecek.
+          </p>
+          <p v-else>
+            {{ activeProduct.name }} talebiniz oluşturuldu. Müşteri temsilcimiz en kısa
+            sürede <strong>{{ form.phone }}</strong> numarasından sizinle irtibata geçecek.
+          </p>
+          <button class="btn btn--navy" type="button" @click="restart">Yeni Talep Oluştur</button>
+        </div>
+      </template>
     </div>
 
     <!-- 2. Adım: Teklif karşılaştırma -->
@@ -671,26 +993,6 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
   white-space: normal;
 }
 
-.callback-ok {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(92, 225, 230, 0.12);
-  color: var(--ink);
-  font-size: 0.84rem;
-  line-height: 1.5;
-}
-
-.callback-ok svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--cyan-600);
-}
-
 .note {
   display: flex;
   align-items: center;
@@ -699,6 +1001,122 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
   margin: 16px 0 0;
   font-size: 0.78rem;
   color: var(--ink-muted);
+}
+
+.api-error {
+  grid-column: 1 / -1;
+}
+
+/* Basit güvenlik sorusu */
+.captcha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.captcha__question {
+  flex: none;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px dashed var(--line);
+  color: var(--navy-800);
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: 0.14em;
+  font-style: italic;
+  user-select: none;
+}
+
+.captcha__refresh {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink-muted);
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.captcha__refresh:hover {
+  border-color: var(--cyan-500);
+  color: var(--ink);
+}
+
+.captcha__input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* OTP doğrulama ekranı */
+.otp {
+  text-align: center;
+  max-width: 380px;
+  margin: 0 auto;
+  padding: 10px 0 6px;
+}
+
+.otp__icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: rgba(92, 225, 230, 0.18);
+  color: var(--cyan-600);
+}
+
+.otp p {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  margin-bottom: 18px;
+}
+
+.otp form {
+  display: grid;
+  gap: 10px;
+}
+
+.otp__input {
+  width: 100%;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  padding: 14px 10px;
+}
+
+.otp__info {
+  font-size: 0.82rem;
+  color: var(--cyan-600);
+}
+
+.otp__timer {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.otp__timer strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.otp__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.otp__actions .btn {
+  min-width: 0;
+  white-space: normal;
+  font-size: 0.88rem;
 }
 
 /* Teklif listesi */
