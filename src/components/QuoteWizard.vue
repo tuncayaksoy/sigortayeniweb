@@ -74,7 +74,7 @@ const apiError = ref('')
 
 const form = reactive({
   product: props.initialProduct,
-  tckn: '',
+  identity: '',
   plate: '',
   phone: '',
   consent: false
@@ -153,8 +153,29 @@ function isValidTckn(value) {
   return true
 }
 
-function onTcknInput(event) {
-  form.tckn = event.target.value.replace(/\D/g, '').slice(0, 11)
+/**
+ * Vergi kimlik numarası doğrulaması (GİB algoritması):
+ *   - 10 hane
+ *   - İlk 9 hane için: t = (hane + 10 - sıra) % 10;
+ *     t = 9 ise katkı 9, değilse (t * 2^(10-sıra)) % 9
+ *   - Kontrol hanesi: (10 - toplam % 10) % 10
+ */
+function isValidVkn(value) {
+  const v = (value || '').replace(/\D/g, '')
+  if (!/^\d{10}$/.test(v)) return false
+
+  const d = v.split('').map(Number)
+  let sum = 0
+  for (let i = 0; i < 9; i++) {
+    const t = (d[i] + 9 - i) % 10
+    sum += t === 9 ? 9 : (t * 2 ** (9 - i)) % 9
+  }
+
+  return (10 - (sum % 10)) % 10 === d[9]
+}
+
+function onIdentityInput(event) {
+  form.identity = event.target.value.replace(/\D/g, '').slice(0, 11)
 }
 
 /** Girdiyi 11 haneli 0XXXXXXXXXX biçimine indirger (+90 / 90 / 0 önekleri temizlenir). */
@@ -232,12 +253,16 @@ watch(needsPlate, (val) => {
 function validateStep1() {
   Object.keys(errors).forEach((k) => delete errors[k])
 
-  const tckn = form.tckn.replace(/\D/g, '')
-  if (!tckn) errors.tckn = 'T.C. kimlik numaranızı girin.'
-  else if (tckn.length !== 11)
-    errors.tckn = 'T.C. kimlik numarası 11 haneli olmalıdır.'
-  else if (!isValidTckn(tckn))
-    errors.tckn = 'Geçerli bir T.C. kimlik numarası girin.'
+  // 11 hane girildiyse T.C. kimlik, 10 hane girildiyse vergi no doğrulanır.
+  const identity = form.identity.replace(/\D/g, '')
+  if (!identity) errors.identity = 'T.C. kimlik numaranızı veya vergi numaranızı girin.'
+  else if (identity.length === 11) {
+    if (!isValidTckn(identity)) errors.identity = 'Geçerli bir T.C. kimlik numarası girin.'
+  } else if (identity.length === 10) {
+    if (!isValidVkn(identity)) errors.identity = 'Geçerli bir vergi numarası girin.'
+  } else {
+    errors.identity = 'T.C. kimlik no 11, vergi no 10 haneli olmalıdır.'
+  }
 
   const phone = normalizePhone(form.phone)
   if (!phone) errors.phone = 'Cep telefonu numaranızı girin.'
@@ -258,7 +283,7 @@ const offers = ref([])
 
 function buildOffers() {
   const base = Number(activeProduct.value.startingPrice.replace('.', ''))
-  const seed = Number(form.tckn.slice(-2) || 42)
+  const seed = Number(form.identity.slice(-2) || 42)
 
   offers.value = partners
     .slice(0, 8)
@@ -286,7 +311,7 @@ const cheapest = computed(() => (offers.value.length ? offers.value[0].id : null
 /** API'ye gönderilecek ortak talep gövdesi. */
 function claimPayload() {
   return {
-    identity: form.tckn.replace(/\D/g, ''),
+    identity: form.identity.replace(/\D/g, ''),
     phone: normalizePhone(form.phone),
     licensePlateNumber: needsPlate.value ? normalizePlate(form.plate) : '',
     isCallMeRequest: otpPurpose.value === 'callback'
@@ -505,17 +530,16 @@ const stepperIndex = computed(() => (claimSent.value ? 1 : 0))
 
       <form class="form-grid" novalidate @submit.prevent="next">
         <div class="field">
-          <label for="tckn">T.C. Kimlik No</label>
+          <label for="identity">T.C. Kimlik No / Vergi No</label>
           <input
-            id="tckn"
-            :value="form.tckn"
+            id="identity"
+            :value="form.identity"
             inputmode="numeric"
             autocomplete="off"
             maxlength="11"
-            placeholder="11 haneli kimlik numaranız"
-            @input="onTcknInput"
+            @input="onIdentityInput"
           />
-          <span v-if="errors.tckn" class="field__error">{{ errors.tckn }}</span>
+          <span v-if="errors.identity" class="field__error">{{ errors.identity }}</span>
         </div>
 
         <div class="field">

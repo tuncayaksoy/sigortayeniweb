@@ -36,7 +36,6 @@ const highlights = [
 
 const timeline = [
   { year: '2018', text: 'Sigorta acentelik faaliyetlerine İstanbul’da başladık.' },
-  { year: '2020', text: 'Online teklif karşılaştırma altyapımızı devreye aldık.' },
   { year: '2022', text: '10 sigorta şirketiyle entegrasyonu tamamladık, 250.000 poliçeyi aştık.' },
   { year: '2024', text: 'Mobil deneyimi yeniledik, hasar takip ekranını kullanıma açtık.' },
   { year: '2026', text: '20’den fazla şirket ve 850.000’i aşkın poliçeyle yolumuza devam ediyoruz.' }

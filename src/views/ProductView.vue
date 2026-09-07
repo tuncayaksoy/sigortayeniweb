@@ -52,17 +52,17 @@ watch(
         </div>
 
         <div class="pricecard">
-          <span class="pricecard__label">Başlangıç primi</span>
-          <strong class="pricecard__value">{{ product.startingPrice }} ₺</strong>
+          <span class="pricecard__label">Ücretsiz Teklif</span>
+          <strong class="pricecard__value">Size özel {{ product.short }} teklifi</strong>
           <p>
-            Fiyat; yaşınız, hasarsızlık basamağınız ve seçtiğiniz teminatlara göre
-            değişir. Size özel primi görmek için teklif alın.
+            Teminatlar ve koşullar profilinize göre değişir. 20’den fazla sigorta
+            şirketinin teklifini dakikalar içinde karşılaştırın.
           </p>
           <RouterLink
             class="btn btn--navy btn--block"
             :to="{ name: 'quote', query: { urun: product.slug } }"
           >
-            Size özel fiyatı görün
+            Hemen teklif alın
           </RouterLink>
           <ul class="pricecard__list">
             <li><BaseIcon name="check" :size="15" /> 12 taksit imkânı</li>
@@ -175,10 +175,10 @@ watch(
 
 .pricecard__value {
   display: block;
-  font-size: 2.4rem;
+  font-size: 1.5rem;
   color: var(--navy-800);
-  line-height: 1.2;
-  margin: 4px 0 12px;
+  line-height: 1.3;
+  margin: 6px 0 12px;
 }
 
 .pricecard p {
