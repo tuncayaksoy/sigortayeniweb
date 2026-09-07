@@ -5,11 +5,15 @@ import SiteLogo from '@/components/SiteLogo.vue'
 import BaseIcon from '@/components/BaseIcon.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import QuoteWizard from '@/components/QuoteWizard.vue'
-import FaqAccordion from '@/components/FaqAccordion.vue'
-import { products, featuredProducts, partners, faqs } from '@/data/products'
+import { products, featuredProducts, partners, campaigns } from '@/data/products'
 import { site } from '@/data/site'
 
-const heroProduct = ref('kasko')
+const heroProduct = ref('trafik')
+
+const [featuredCampaign, ...otherCampaigns] = campaigns
+
+// Ortak logosu yüklenemezse (dosya eklenmemişse) metin rozetine düşülür.
+const partnerLogoOk = ref(true)
 
 const steps = [
   {
@@ -118,6 +122,65 @@ const testimonials = [
     </div>
   </section>
 
+  <!-- Kampanyalar -->
+  <section id="kampanyalar" class="section section--alt">
+    <div class="container">
+      <div class="section__head">
+        <span class="eyebrow">Fırsatlar</span>
+        <h2>Kampanyalar</h2>
+        <p>Poliçenizi online satın alın, size özel avantajları anında kazanın.</p>
+      </div>
+
+      <article class="camp">
+        <div class="camp__copy">
+          <span class="camp__deadline">{{ featuredCampaign.deadline }}</span>
+          <h3 class="camp__title">{{ featuredCampaign.title }}</h3>
+          <p class="camp__text">{{ featuredCampaign.text }}</p>
+          <RouterLink class="btn btn--primary" :to="featuredCampaign.cta.to">
+            {{ featuredCampaign.cta.label }}
+          </RouterLink>
+        </div>
+
+        <div class="camp__visual">
+          <div v-if="featuredCampaign.partner" class="camp__partner">
+            <span class="camp__partner-by">Kampanya ortağı</span>
+            <img
+              v-if="partnerLogoOk"
+              class="camp__partner-logo"
+              :src="featuredCampaign.partner.logo"
+              :alt="`${featuredCampaign.partner.name} logosu`"
+              loading="lazy"
+              @error="partnerLogoOk = false"
+            />
+            <span v-else class="camp__partner-name">
+              {{ featuredCampaign.partner.name }}
+            </span>
+          </div>
+
+          <div class="camp__prizes">
+            <div v-for="p in featuredCampaign.prizes" :key="p.label" class="prize">
+              <span class="prize__label">{{ p.label }}</span>
+              <strong class="prize__value">{{ p.value }}</strong>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <div class="grid grid--2 camp__more">
+        <article v-for="c in otherCampaigns" :key="c.slug" class="camp-mini">
+          <span class="camp-mini__deadline">
+            <BaseIcon name="clock" :size="15" /> {{ c.deadline }}
+          </span>
+          <h3>{{ c.title }}</h3>
+          <p>{{ c.text }}</p>
+          <RouterLink class="camp-mini__link" :to="c.cta.to">
+            {{ c.cta.label }} <BaseIcon name="arrow" :size="16" />
+          </RouterLink>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <!-- Ürünler -->
   <section id="urunler" class="section">
     <div class="container">
@@ -218,20 +281,6 @@ const testimonials = [
     </div>
   </section>
 
-  <!-- SSS -->
-  <section class="section section--alt">
-    <div class="container container--narrow">
-      <div class="section__head">
-        <span class="eyebrow">S.S.S.</span>
-        <h2>Aklınıza takılanlar</h2>
-      </div>
-      <FaqAccordion :items="faqs.slice(0, 4)" />
-      <div class="steps__cta">
-        <RouterLink class="btn btn--outline" to="/sss">Tüm soruları gör</RouterLink>
-      </div>
-    </div>
-  </section>
-
   <!-- CTA -->
   <section class="cta">
     <div class="container cta__inner">
@@ -253,6 +302,176 @@ const testimonials = [
 </template>
 
 <style scoped>
+/* Kampanyalar */
+.camp {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 40px;
+  align-items: center;
+  padding: 48px 52px;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(120% 140% at 85% 10%, var(--navy-600), var(--navy-900) 65%);
+  color: #fff;
+  overflow: hidden;
+}
+
+.camp::after {
+  content: '';
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  right: -120px;
+  bottom: -220px;
+  background: radial-gradient(circle, rgba(92, 225, 230, 0.22), transparent 65%);
+  pointer-events: none;
+}
+
+.camp__copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.camp__deadline {
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--cyan-400);
+}
+
+.camp__title {
+  margin: 14px 0 16px;
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  line-height: 1.25;
+  color: #fff;
+}
+
+.camp__text {
+  margin: 0 0 28px;
+  max-width: 46ch;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.camp__visual {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+.camp__partner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 22px;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.camp__partner-by {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  border-right: 1px solid var(--line);
+  padding-right: 14px;
+}
+
+.camp__partner-logo {
+  height: 34px;
+  width: auto;
+  object-fit: contain;
+}
+
+.camp__partner-name {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--navy-800);
+}
+
+.camp__prizes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.prize {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 22px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(2px);
+}
+
+.prize__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.prize__value {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  line-height: 1;
+  color: var(--cyan-400);
+}
+
+.camp__more {
+  margin-top: 24px;
+}
+
+.camp-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 26px 24px;
+  border-radius: var(--radius);
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+.camp-mini__deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--cyan-600);
+}
+
+.camp-mini h3 {
+  margin: 12px 0 8px;
+  font-size: 1.1rem;
+}
+
+.camp-mini p {
+  margin: 0 0 18px;
+  color: var(--ink-muted);
+}
+
+.camp-mini__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  font-weight: 600;
+  color: var(--navy-700);
+}
+
+.camp-mini__link:hover {
+  color: var(--cyan-600);
+}
+
 /* Hero */
 .hero {
   position: relative;
@@ -569,6 +788,12 @@ const testimonials = [
   .hero h1 {
     max-width: none;
   }
+
+  .camp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 36px 28px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -587,6 +812,23 @@ const testimonials = [
 
   .stat strong {
     font-size: 1.5rem;
+  }
+
+  .camp {
+    padding: 28px 20px;
+  }
+
+  .camp__prizes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .prize {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
   }
 }
 </style>

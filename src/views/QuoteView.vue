@@ -10,7 +10,7 @@ const route = useRoute()
 
 const initialProduct = computed(() => {
   const q = route.query.urun
-  return products.some((p) => p.slug === q) ? q : 'kasko'
+  return products.some((p) => p.slug === q) ? q : 'trafik'
 })
 
 const assurances = [

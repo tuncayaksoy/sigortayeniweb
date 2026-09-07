@@ -21,6 +21,18 @@ onMounted(() => {
 })
 onUnmounted(() => window.removeEventListener('scroll', onScroll))
 
+/**
+ * Zaten ana sayfadayken logoya tıklamak rota değiştirmediği için hiçbir şey
+ * olmuyordu; bu durumda sayfayı başa sardırıyoruz.
+ */
+function onLogoClick() {
+  mobileOpen.value = false
+  productsOpen.value = false
+  if (route.path === '/') {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
 // Sayfa değişince açık menüleri kapat
 watch(
   () => route.fullPath,
@@ -33,29 +45,13 @@ watch(
 
 <template>
   <header class="header" :class="{ 'header--scrolled': scrolled }">
-    <div class="topbar">
-      <div class="container topbar__inner">
-        <span class="topbar__item">
-          <BaseIcon name="lock" :size="15" /> 3D Secure ile güvenli ödeme
-        </span>
-        <div class="topbar__right">
-          <a class="topbar__item" :href="site.phone.href">
-            <BaseIcon name="phone" :size="15" /> {{ site.phone.display }}
-          </a>
-          <a
-            class="topbar__item"
-            :href="site.whatsapp.href"
-            target="_blank"
-            rel="noopener"
-          >
-            <BaseIcon name="chat" :size="15" /> WhatsApp Destek
-          </a>
-        </div>
-      </div>
-    </div>
-
     <div class="container header__inner">
-      <RouterLink to="/" class="header__logo" aria-label="sigortayeni.com ana sayfa">
+      <RouterLink
+        to="/"
+        class="header__logo"
+        aria-label="sigortayeni.com ana sayfa"
+        @click="onLogoClick"
+      >
         <SiteLogo size="sm" />
       </RouterLink>
 
@@ -88,12 +84,21 @@ watch(
         </div>
 
         <RouterLink class="nav__link" to="/hakkimizda">Hakkımızda</RouterLink>
-        <RouterLink class="nav__link" to="/sss">S.S.S.</RouterLink>
-        <RouterLink class="nav__link" to="/iletisim">İletişim</RouterLink>
+        <RouterLink class="nav__link" to="/iletisim">Bize Ulaşın</RouterLink>
 
         <div class="nav__actions">
-          <RouterLink class="btn btn--outline" to="/iletisim">Bize Ulaşın</RouterLink>
           <RouterLink class="btn btn--primary" to="/teklif">Teklif Al</RouterLink>
+          <a
+            class="nav__whatsapp"
+            :href="site.whatsapp.href"
+            target="_blank"
+            rel="noopener"
+            title="WhatsApp Destek"
+            aria-label="WhatsApp Destek"
+          >
+            <BaseIcon name="whatsapp" :size="22" />
+            <span class="nav__whatsapp-text">WhatsApp Destek</span>
+          </a>
         </div>
       </nav>
 
@@ -122,35 +127,6 @@ watch(
 
 .header--scrolled {
   box-shadow: 0 4px 20px rgba(10, 25, 56, 0.08);
-}
-
-.topbar {
-  background: var(--navy-800);
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 0.82rem;
-}
-
-.topbar__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 38px;
-}
-
-.topbar__right {
-  display: flex;
-  gap: 22px;
-}
-
-.topbar__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: color 0.15s ease;
-}
-
-a.topbar__item:hover {
-  color: var(--cyan-400);
 }
 
 .header__inner {
@@ -258,6 +234,28 @@ a.topbar__item:hover {
   padding: 10px 20px;
 }
 
+.nav__whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: #fff;
+  background: #25d366;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.nav__whatsapp:hover {
+  background: #1eb355;
+  transform: translateY(-1px);
+}
+
+.nav__whatsapp-text {
+  display: none;
+}
+
 .burger {
   display: none;
   flex-direction: column;
@@ -335,12 +333,16 @@ a.topbar__item:hover {
     margin: 12px 0 0;
   }
 
-  .topbar__item:first-child {
-    display: none;
+  .nav__whatsapp {
+    width: 100%;
+    height: auto;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-weight: 600;
   }
 
-  .topbar__inner {
-    justify-content: center;
+  .nav__whatsapp-text {
+    display: inline;
   }
 }
 </style>

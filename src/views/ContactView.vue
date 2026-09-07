@@ -35,7 +35,7 @@ const channels = [
 <template>
   <section class="chero">
     <div class="container">
-      <span class="eyebrow">İletişim</span>
+      <span class="eyebrow">Bize Ulaşın</span>
       <h1>Size nasıl yardımcı olabiliriz?</h1>
       <p>Sorularınız, poliçe işlemleriniz ve hasar bildirimleriniz için buradayız.</p>
     </div>

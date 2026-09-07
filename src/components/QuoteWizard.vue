@@ -6,10 +6,10 @@ import { site } from '@/data/site'
 import { createInsuranceClaim } from '@/services/insuranceApi'
 
 const props = defineProps({
-  initialProduct: { type: String, default: 'kasko' }
+  initialProduct: { type: String, default: 'trafik' }
 })
 
-const steps = ['Bilgilerinizi Girin', 'Teklifleri Karşılaştırın', 'Poliçenizi Alın']
+const steps = ['Bilgilerinizi Girin', 'Poliçe Teklifinizi Alın']
 const step = ref(0)
 const loading = ref(false)
 const selectedOffer = ref(null)
@@ -92,7 +92,7 @@ const activeProduct = computed(
 )
 
 /** Sihirbaz sekmelerinde gösterilen ürünler ve sıraları. */
-const TAB_ORDER = ['kasko', 'trafik', 'saglik', 'konut', 'dask']
+const TAB_ORDER = ['trafik', 'kasko', 'saglik', 'konut', 'dask']
 
 const tabProducts = computed(() =>
   TAB_ORDER.map((slug) => products.find((p) => p.slug === slug)).filter(Boolean)
@@ -165,7 +165,7 @@ function normalizePhone(value) {
   return v ? `0${v.slice(0, 10)}` : ''
 }
 
-/** 05462970330 -> 0546 297 03 30 */
+/** 05321234567 -> 0532 123 45 67 */
 function formatPhone(value) {
   const raw = normalizePhone(value)
   if (!raw) return ''
@@ -244,7 +244,7 @@ function validateStep1() {
   else if (phone.length !== 11)
     errors.phone = 'Cep telefonu 11 haneli olmalıdır (05XX XXX XX XX).'
   else if (!isValidPhone(phone))
-    errors.phone = 'Geçerli bir cep telefonu girin (örn. 0546 297 03 30).'
+    errors.phone = 'Geçerli bir cep telefonu girin (örn. 0532 123 45 67).'
   if (needsPlate.value && !PLATE_RE.test(normalizePlate(form.plate)))
     errors.plate = 'Geçerli bir plaka girin (örn. 34 ABC 123).'
   if (!form.consent) errors.consent = 'Devam etmek için onay vermelisiniz.'
@@ -363,7 +363,7 @@ function requestCallback() {
   const phone = normalizePhone(form.phone)
   if (!phone) errors.phone = 'Sizi arayabilmemiz için cep telefonu numaranızı girin.'
   else if (!isValidPhone(phone))
-    errors.phone = 'Geçerli bir cep telefonu girin (örn. 0546 297 03 30).'
+    errors.phone = 'Geçerli bir cep telefonu girin (örn. 0532 123 45 67).'
   if (!form.consent) errors.consent = 'Devam etmek için onay vermelisiniz.'
   validateCaptcha()
 
@@ -464,6 +464,9 @@ function restart() {
 }
 
 const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
+
+/** Üstteki adım göstergesi: talep oluşturulunca ikinci adıma geçer. */
+const stepperIndex = computed(() => (claimSent.value ? 1 : 0))
 </script>
 
 <template>
@@ -473,10 +476,10 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
         v-for="(label, i) in steps"
         :key="label"
         class="stepper__item"
-        :class="{ 'is-active': step === i, 'is-done': step > i }"
+        :class="{ 'is-active': stepperIndex === i, 'is-done': stepperIndex > i }"
       >
         <span class="stepper__dot">
-          <BaseIcon v-if="step > i" name="check" :size="15" />
+          <BaseIcon v-if="stepperIndex > i" name="check" :size="15" />
           <template v-else>{{ i + 1 }}</template>
         </span>
         <span class="stepper__label">{{ label }}</span>
@@ -523,7 +526,6 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
             inputmode="tel"
             autocomplete="tel"
             maxlength="14"
-            :placeholder="site.placeholders.phone"
             @input="onPhoneInput"
           />
           <span v-if="errors.phone" class="field__error">{{ errors.phone }}</span>
@@ -536,7 +538,6 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
             :value="form.plate"
             maxlength="10"
             autocapitalize="characters"
-            placeholder="34 ABC 123"
             @input="onPlateInput"
           />
           <span v-if="errors.plate" class="field__error">{{ errors.plate }}</span>
@@ -682,11 +683,11 @@ const formatPrice = (v) => new Intl.NumberFormat('tr-TR').format(v)
           <h3>Talebiniz Alındı</h3>
           <p v-if="otpPurpose === 'callback'">
             Geri arama talebiniz oluşturuldu. Müşteri temsilcimiz en kısa sürede
-            <strong>{{ form.phone }}</strong> numarasından sizinle irtibata geçecek.
+            <strong>{{ site.callbackPhone.display }}</strong> numarasından sizinle irtibata geçecek.
           </p>
           <p v-else>
             {{ activeProduct.name }} talebiniz oluşturuldu. Müşteri temsilcimiz en kısa
-            sürede <strong>{{ form.phone }}</strong> numarasından sizinle irtibata geçecek.
+            sürede <strong>{{ site.callbackPhone.display }}</strong> numarasından sizinle irtibata geçecek.
           </p>
           <button class="btn btn--navy" type="button" @click="restart">Yeni Talep Oluştur</button>
         </div>

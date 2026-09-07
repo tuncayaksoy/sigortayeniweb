@@ -10,6 +10,30 @@ const values = [
   { icon: 'headset', title: 'Erişilebilirlik', text: 'Telefon, WhatsApp ve e-posta; size en kolay gelen kanaldan ulaşın.' }
 ]
 
+/** Hakkımızda banner’ı altındaki öne çıkan başlıklar. */
+const highlights = [
+  {
+    icon: 'star',
+    title: 'Müşteri Memnuniyetinde Lider',
+    text: 'sigortayeni.com, geniş deneyimi ve özel ürün yelpazesiyle müşteri memnuniyetini en üst seviyeye taşır.'
+  },
+  {
+    icon: 'pin',
+    title: 'Geniş Hizmet Ağı',
+    text: 'Anlaşmalı iş ortaklarımızla Türkiye’nin birçok lokasyonunda, online ve telefonla kesintisiz hizmet veriyoruz.'
+  },
+  {
+    icon: 'wallet',
+    title: '850 Bin Poliçe ile Güçlü Büyüme',
+    text: '850 binden fazla düzenlenen poliçeyle 2026 yılında da büyümeye devam etmekteyiz.'
+  },
+  {
+    icon: 'shield',
+    title: '21 Sigorta Şirketi',
+    text: 'sigortayeni.com, 21 sigorta şirketiyle acentelik yaparak kasko, trafik, sağlık, konut ve DASK gibi çeşitli sigortalar sunmaktadır.'
+  }
+]
+
 const timeline = [
   { year: '2018', text: 'Sigorta acentelik faaliyetlerine İstanbul’da başladık.' },
   { year: '2020', text: 'Online teklif karşılaştırma altyapımızı devreye aldık.' },
@@ -61,6 +85,24 @@ const timeline = [
     </div>
   </section>
 
+  <section class="section">
+    <div class="container">
+      <div class="banner">
+        <h2 class="banner__title">Her Adımda Yanınızda, Her İhtiyacınıza Çözüm</h2>
+      </div>
+
+      <div class="grid grid--2 highlights">
+        <article v-for="h in highlights" :key="h.title" class="highlight">
+          <span class="highlight__icon"><BaseIcon :name="h.icon" :size="24" /></span>
+          <div>
+            <h3>{{ h.title }}</h3>
+            <p>{{ h.text }}</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section section--alt">
     <div class="container">
       <div class="section__head">
@@ -79,6 +121,70 @@ const timeline = [
 </template>
 
 <style scoped>
+/* Banner + öne çıkanlar */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  min-height: 380px;
+  padding: 56px;
+  border-radius: var(--radius-lg);
+  color: #fff;
+  /* Görsel eklenmediğinde gradient tek başına kullanılır. */
+  background:
+    linear-gradient(100deg, rgba(6, 15, 38, 0.85) 0%, rgba(6, 15, 38, 0.45) 55%, rgba(6, 15, 38, 0.2) 100%),
+    radial-gradient(120% 120% at 80% 20%, var(--navy-600), var(--navy-900) 70%);
+  background-size: cover;
+  background-position: center;
+}
+
+.banner__title {
+  margin: 0;
+  max-width: 16ch;
+  font-size: clamp(1.7rem, 3.4vw, 2.6rem);
+  line-height: 1.25;
+  color: #fff;
+}
+
+.highlights {
+  margin-top: 48px;
+  gap: 40px 56px;
+}
+
+.highlight {
+  display: flex;
+  gap: 14px;
+}
+
+.highlight__icon {
+  flex: none;
+  color: var(--cyan-600);
+  line-height: 0;
+  padding-top: 2px;
+}
+
+.highlight h3 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.highlight p {
+  margin: 0;
+  color: var(--ink-muted);
+  line-height: 1.8;
+}
+
+@media (max-width: 640px) {
+  .banner {
+    min-height: 260px;
+    padding: 32px 24px;
+  }
+
+  .highlights {
+    margin-top: 32px;
+    gap: 28px;
+  }
+}
+
 .ahero {
   background: radial-gradient(110% 110% at 20% 0%, var(--navy-700), var(--navy-900) 65%);
   color: #fff;

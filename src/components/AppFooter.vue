@@ -9,8 +9,7 @@ const year = new Date().getFullYear()
 
 const corporate = [
   { label: 'Hakkımızda', to: '/hakkimizda' },
-  { label: 'Sıkça Sorulan Sorular', to: '/sss' },
-  { label: 'İletişim', to: '/iletisim' },
+  { label: 'Bize Ulaşın', to: '/iletisim' },
   { label: 'Teklif Al', to: '/teklif' }
 ]
 

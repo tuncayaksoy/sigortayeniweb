@@ -1,29 +1,9 @@
-import { site } from './site'
 
 /**
  * Ürün kataloğu. Hem menü, hem ürün kartları, hem de teklif sihirbazı
  * bu tek kaynaktan beslenir.
  */
 export const products = [
-  {
-    slug: 'kasko',
-    icon: 'car',
-    name: 'Kasko Sigortası',
-    short: 'Kasko',
-    tagline: 'Hızlı ve avantajlı tekliflerle aracınızı güvence altına alın.',
-    description:
-      'Çarpma, çarpışma, hırsızlık, yanma ve doğal afet risklerine karşı aracınızı tam kapsamlı koruyun. 20+ sigorta şirketinin kasko teklifini tek ekranda karşılaştırın.',
-    covers: [
-      'Çarpma, çarpışma ve devrilme',
-      'Hırsızlık ve hırsızlığa teşebbüs',
-      'Yanma ve patlama',
-      'Sel, deprem, fırtına gibi doğal afetler',
-      'Cam kırılması ve mini onarım',
-      'Yol yardım ve ikame araç'
-    ],
-    startingPrice: '4.750',
-    highlight: true
-  },
   {
     slug: 'trafik',
     icon: 'road',
@@ -41,6 +21,25 @@ export const products = [
       'e-Poliçe anında e-postanıza'
     ],
     startingPrice: '2.180',
+    highlight: true
+  },
+  {
+    slug: 'kasko',
+    icon: 'car',
+    name: 'Kasko Sigortası',
+    short: 'Kasko',
+    tagline: 'Hızlı ve avantajlı tekliflerle aracınızı güvence altına alın.',
+    description:
+      'Çarpma, çarpışma, hırsızlık, yanma ve doğal afet risklerine karşı aracınızı tam kapsamlı koruyun. 20+ sigorta şirketinin kasko teklifini tek ekranda karşılaştırın.',
+    covers: [
+      'Çarpma, çarpışma ve devrilme',
+      'Hırsızlık ve hırsızlığa teşebbüs',
+      'Yanma ve patlama',
+      'Sel, deprem, fırtına gibi doğal afetler',
+      'Cam kırılması ve mini onarım',
+      'Yol yardım ve ikame araç'
+    ],
+    startingPrice: '4.750',
     highlight: true
   },
   {
@@ -180,29 +179,36 @@ export const partners = [
   'Doga Sigorta'
 ]
 
-export const faqs = [
+/**
+ * Ana sayfada gösterilen kampanyalar. İlk kayıt büyük (öne çıkan) kartta,
+ * kalanlar yan sütunda listelenir.
+ */
+export const campaigns = [
   {
-    q: 'sigortayeni.com üzerinden poliçe almak güvenli mi?',
-    a: 'Evet. Tüm işlemler 256-bit SSL ile şifrelenir, ödeme adımı 3D Secure ile bankanız tarafından doğrulanır. Poliçeniz doğrudan ilgili sigorta şirketi tarafından düzenlenir ve e-posta adresinize iletilir.'
+    slug: 'kasko-trafik-firsati',
+    deadline: 'Son Katılım: 31 Aralık 2026',
+    title: 'Kasko ve Trafik Sigortasında Opet Akaryakıt Kampanyası',
+    text: 'Kasko ve trafik poliçenizi sigortayeni.com’dan online satın alın, 2.000 TL değerinde Opet Yakıt Puan kazanın!',
+    cta: { label: 'Detaylı Bilgi', to: '/teklif?urun=kasko' },
+    /** Kampanya ortağının logosu; dosya yoksa yerine metin rozeti gösterilir. */
+    partner: { name: 'Opet', logo: '/opet-logo.png' },
+    prizes: [
+      { label: 'Kasko', value: '1.500 TL' },
+      { label: 'Kasko ve Trafik Sigortası', value: '2.000 TL' }
+    ]
   },
   {
-    q: 'Teklif almak için ücret ödüyor muyum?',
-    a: 'Hayır. Teklif sorgulama tamamen ücretsizdir ve hiçbir yükümlülük doğurmaz. Yalnızca beğendiğiniz teklifi satın almak istediğinizde ödeme yaparsınız.'
+    slug: 'saglik-ilk-yil',
+    deadline: 'Son Katılım: 30 Haziran 2026',
+    title: 'Özel Sağlık Sigortasında İlk Yıl %20 İndirim',
+    text: 'Yeni sağlık poliçelerinde geçerli ilk yıl indirimini kaçırmayın.',
+    cta: { label: 'Teklif Al', to: '/teklif?urun=saglik' }
   },
   {
-    q: 'Poliçemi ne zaman alırım?',
-    a: 'Ödeme onayının hemen ardından e-poliçeniz düzenlenir ve genellikle 1 dakika içinde e-posta adresinize ulaşır. Ayrıca "Online İşlemler" sayfasından her zaman indirebilirsiniz.'
-  },
-  {
-    q: 'Aynı anda kaç şirketten teklif alıyorum?',
-    a: 'Anlaşmalı olduğumuz 20’den fazla sigorta şirketinin fiyatını tek sorguda karşılaştırıyoruz. Böylece piyasadaki en uygun primi kolayca görebilirsiniz.'
-  },
-  {
-    q: 'Hasar durumunda ne yapmalıyım?',
-    a: `${site.phone.display} numaralı çağrı merkezimizi arayarak ya da WhatsApp hattımızdan yazarak hasar dosyanızı açtırabilirsiniz. Süreç boyunca uzman ekibimiz size eşlik eder.`
-  },
-  {
-    q: 'Poliçemi iptal edebilir miyim?',
-    a: 'Cayma hakkı süresi içinde poliçenizi iptal ettirebilirsiniz. Zorunlu trafik sigortası gibi ürünlerde iptal, mevzuatta belirtilen koşullara (araç satışı, hurdaya ayırma vb.) bağlıdır.'
+    slug: 'konut-dask-paket',
+    deadline: 'Son Katılım: 31 Aralık 2026',
+    title: 'Konut + DASK Paketinde Ek %10 Avantaj',
+    text: 'Konut poliçenizi DASK ile birlikte alın, paket indirimini otomatik kazanın.',
+    cta: { label: 'Teklif Al', to: '/teklif?urun=konut' }
   }
 ]

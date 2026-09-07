@@ -82,18 +82,13 @@ onBeforeUnmount(() => {
       class="promo"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="promo-title"
+      aria-label="sigortayeni WhatsApp hattı duyurusu"
       @click.self="close"
     >
       <div ref="panel" class="promo__panel" tabindex="-1">
         <button class="promo__close-x" type="button" aria-label="Kapat" @click="close">
           <span aria-hidden="true">&times;</span>
         </button>
-
-        <h2 id="promo-title" class="promo__title">
-          sigortayeni WhatsApp Hattı
-          <span class="promo__phone">{{ site.whatsapp.display }}</span>
-        </h2>
 
         <div class="promo__card">
           <div class="promo__copy">
@@ -190,18 +185,6 @@ onBeforeUnmount(() => {
 .promo__close-x:hover {
   background: var(--surface-alt);
   color: var(--ink);
-}
-
-.promo__title {
-  margin: 0 0 20px;
-  text-align: center;
-  color: var(--navy-700);
-  font-size: clamp(1.15rem, 3.4vw, 1.5rem);
-}
-
-.promo__phone {
-  display: block;
-  color: var(--cyan-600);
 }
 
 .promo__card {

@@ -21,16 +21,10 @@ const routes = [
     meta: { title: 'Hakkımızda' }
   },
   {
-    path: '/sss',
-    name: 'faq',
-    component: () => import('@/views/FaqView.vue'),
-    meta: { title: 'Sıkça Sorulan Sorular' }
-  },
-  {
     path: '/iletisim',
     name: 'contact',
     component: () => import('@/views/ContactView.vue'),
-    meta: { title: 'İletişim' }
+    meta: { title: 'Bize Ulaşın' }
   },
   {
     path: '/:pathMatch(.*)*',

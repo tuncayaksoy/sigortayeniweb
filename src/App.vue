@@ -47,9 +47,17 @@ onUnmounted(() => {
     <AppHeader />
 
     <main>
-      <RouterView v-slot="{ Component }">
+      <!--
+        Sayfa bileşenleri çok köklü (fragment) olduğu için <transition> geçiş
+        kancalarını bir DOM elemanına bağlayamıyor; mode="out-in" ile giden
+        bileşenin "afterLeave" çağrısı hiç gerçekleşmediğinden yeni sayfa
+        mount edilmiyor ve ekran boş kalıyordu. Tek köklü sarmalayıcı bunu çözer.
+      -->
+      <RouterView v-slot="{ Component, route }">
         <transition name="fade" mode="out-in">
-          <component :is="Component" />
+          <div :key="route.path" class="view">
+            <component :is="Component" />
+          </div>
         </transition>
       </RouterView>
     </main>
@@ -78,6 +86,10 @@ onUnmounted(() => {
 <style scoped>
 main {
   min-height: 60vh;
+}
+
+.view {
+  min-width: 0;
 }
 
 .whatsapp-fab {

@@ -12,10 +12,6 @@ defineProps({
     <span class="pcard__icon"><BaseIcon :name="product.icon" :size="26" /></span>
     <h3>{{ product.name }}</h3>
     <p>{{ product.tagline }}</p>
-    <span class="pcard__price">
-      <small>başlangıç</small>
-      <strong>{{ product.startingPrice }} ₺</strong>
-    </span>
     <span class="pcard__link">
       Detayları gör <BaseIcon name="arrow" :size="16" />
     </span>
@@ -62,29 +58,11 @@ defineProps({
   flex: 1;
 }
 
-.pcard__price {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 6px 0 14px;
-}
-
-.pcard__price small {
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.pcard__price strong {
-  font-size: 1.25rem;
-  color: var(--navy-800);
-}
-
 .pcard__link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-top: 18px;
   font-weight: 600;
   font-size: 0.88rem;
   color: var(--cyan-600);

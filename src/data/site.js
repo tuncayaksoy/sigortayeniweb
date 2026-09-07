@@ -1,23 +1,28 @@
 /**
  * Kurumsal iletişim bilgileri — tek kaynak.
  *
- * DİKKAT: Buradaki değerler şu an örnek (placeholder) verilerdir; telefon numarası
- * referans alınan siteden geldiği için canlıya çıkmadan önce mutlaka güncellenmelidir.
  * Site genelinde iletişim bilgisi gösteren tüm bileşenler bu dosyadan beslenir.
+ * Sosyal medya bağlantıları hâlâ örnek veridir; canlıya çıkmadan güncellenmeli.
  */
 export const site = {
   name: 'sigortayeni.com',
 
   phone: {
     /** Ekranda görünen biçim */
-    display: '0546 297 03 30',
+    display: '0216 448 00 24',
     /** tel: bağlantısı için E.164 biçimi */
-    href: 'tel:+905462970330'
+    href: 'tel:+902164480024'
+  },
+
+  /** Müşteri temsilcisinin geri dönüş yaptığı numara (talep sonrası mesajlarda gösterilir) */
+  callbackPhone: {
+    display: '0540 448 00 24',
+    href: 'tel:+905404480024'
   },
 
   whatsapp: {
-    display: '+90 546 297 03 30',
-    href: 'https://wa.me/905462970330'
+    display: '0540 448 00 24',
+    href: 'https://wa.me/905404480024'
   },
 
   email: {
@@ -27,7 +32,7 @@ export const site = {
 
   address: {
     /** Çok satırlı gösterim için parçalı */
-    lines: ['Esentepe Mah. Büyükdere Cad.', 'No: 120, Şişli / İstanbul'],
+    lines: ['Abdurrahmangazi Mah. Fatih Blv.', 'No: 97, Sultanbeyli / İstanbul'],
     get full() {
       return this.lines.join(' ')
     }
@@ -40,7 +45,7 @@ export const site = {
 
   /** Form alanlarında kullanıcıya gösterilen biçim örnekleri */
   placeholders: {
-    phone: '0546 297 03 30',
+    phone: '05XX XXX XX XX',
     email: 'ornek@eposta.com'
   },
 

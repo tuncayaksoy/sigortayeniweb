@@ -3,8 +3,7 @@ import { computed, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import BaseIcon from '@/components/BaseIcon.vue'
 import ProductCard from '@/components/ProductCard.vue'
-import FaqAccordion from '@/components/FaqAccordion.vue'
-import { products, findProduct, faqs } from '@/data/products'
+import { products, findProduct } from '@/data/products'
 import { site } from '@/data/site'
 
 const route = useRoute()
@@ -86,16 +85,6 @@ watch(
             {{ c }}
           </li>
         </ul>
-      </div>
-    </section>
-
-    <section class="section section--alt">
-      <div class="container container--narrow">
-        <div class="section__head">
-          <span class="eyebrow">S.S.S.</span>
-          <h2>Merak edilenler</h2>
-        </div>
-        <FaqAccordion :items="faqs.slice(0, 4)" />
       </div>
     </section>
 
