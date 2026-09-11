@@ -11,6 +11,9 @@ import { site } from '@/data/site'
 const heroProduct = ref('trafik')
 
 const [featuredCampaign, ...otherCampaigns] = campaigns
+const hasCampaignVisual = Boolean(
+  featuredCampaign.partner || featuredCampaign.prizes?.length
+)
 
 // Ortak logosu yüklenemezse (dosya eklenmemişse) metin rozetine düşülür.
 const partnerLogoOk = ref(true)
@@ -131,7 +134,7 @@ const testimonials = [
         <p>Poliçenizi online satın alın, size özel avantajları anında kazanın.</p>
       </div>
 
-      <article class="camp">
+      <article class="camp" :class="{ 'camp--plain': !hasCampaignVisual }">
         <div class="camp__copy">
           <span class="camp__deadline">{{ featuredCampaign.deadline }}</span>
           <h3 class="camp__title">{{ featuredCampaign.title }}</h3>
@@ -141,7 +144,7 @@ const testimonials = [
           </RouterLink>
         </div>
 
-        <div class="camp__visual">
+        <div v-if="hasCampaignVisual" class="camp__visual">
           <div v-if="featuredCampaign.partner" class="camp__partner">
             <span class="camp__partner-by">Kampanya ortağı</span>
             <img
@@ -157,7 +160,7 @@ const testimonials = [
             </span>
           </div>
 
-          <div class="camp__prizes">
+          <div v-if="featuredCampaign.prizes?.length" class="camp__prizes">
             <div v-for="p in featuredCampaign.prizes" :key="p.label" class="prize">
               <span class="prize__label">{{ p.label }}</span>
               <strong class="prize__value">{{ p.value }}</strong>
@@ -303,6 +306,11 @@ const testimonials = [
 
 <style scoped>
 /* Kampanyalar */
+.camp--plain {
+  grid-template-columns: 1fr;
+  max-width: 760px;
+}
+
 .camp {
   position: relative;
   display: grid;

@@ -185,19 +185,6 @@ export const partners = [
  */
 export const campaigns = [
   {
-    slug: 'kasko-trafik-firsati',
-    deadline: 'Son Katılım: 31 Aralık 2026',
-    title: 'Kasko ve Trafik Sigortasında Opet Akaryakıt Kampanyası',
-    text: 'Kasko ve trafik poliçenizi sigortayeni.com’dan online satın alın, 2.000 TL değerinde Opet Yakıt Puan kazanın!',
-    cta: { label: 'Detaylı Bilgi', to: '/teklif?urun=kasko' },
-    /** Kampanya ortağının logosu; dosya yoksa yerine metin rozeti gösterilir. */
-    partner: { name: 'Opet', logo: '/opet-logo.png' },
-    prizes: [
-      { label: 'Kasko', value: '1.500 TL' },
-      { label: 'Kasko ve Trafik Sigortası', value: '2.000 TL' }
-    ]
-  },
-  {
     slug: 'saglik-ilk-yil',
     deadline: 'Son Katılım: 30 Haziran 2026',
     title: 'Özel Sağlık Sigortasında İlk Yıl %20 İndirim',

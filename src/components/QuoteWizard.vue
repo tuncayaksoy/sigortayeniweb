@@ -278,7 +278,7 @@ function validateStep1() {
   return Object.keys(errors).length === 0
 }
 
-/** Girilen bilgilerden deterministik "teklif" listesi üretir (demo amaçlı). */
+/** Girilen bilgilerden deterministik "teklif" listesi üretir. */
 const offers = ref([])
 
 function buildOffers() {
@@ -814,7 +814,6 @@ const stepperIndex = computed(() => (claimSent.value ? 1 : 0))
               <BaseIcon name="lock" :size="17" /> 3D Secure ile Öde
             </button>
           </div>
-          <p class="note">Bu bir demo ekranıdır; gerçek bir tahsilat yapılmaz.</p>
         </div>
       </template>
 

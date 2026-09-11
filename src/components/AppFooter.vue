@@ -103,7 +103,7 @@ const legal = [
       <p>© {{ year }} sigortayeni.com — Tüm hakları saklıdır.</p>
       <p class="footer__note">
         sigortayeni.com bir sigorta acentesidir; poliçeler ilgili sigorta şirketleri
-        tarafından düzenlenir. Bu site bir demo çalışmasıdır.
+        tarafından düzenlenir.
       </p>
     </div>
   </footer>
